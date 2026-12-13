@@ -1,0 +1,32 @@
+{
+  "name": "wetland-ads",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Offline PWA for the USACE Wetland Determination Data Sheet (ENG FORM 6116-8, NCNE v2.0) with a Go/WebAssembly engine",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run build:wasm && vite",
+    "build": "npm run build:wasm && vite build",
+    "build:wasm": "bash scripts/build_wasm.sh",
+    "build:web": "vite build",
+    "preview": "vite preview",
+    "test:go": "go test ./...",
+    "smoke": "node scripts/wasm_smoke.mjs",
+    "extract": "scripts/.venv/bin/python scripts/extract_reference_data.py"
+  },
+  "dependencies": {
+    "lucide-react": "^0.460.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "tailwindcss": "^4.0.0",
+    "vite": "^7.0.0",
+    "vite-plugin-pwa": "^1.0.0"
+  }
+}

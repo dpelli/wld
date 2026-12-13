@@ -1,0 +1,9 @@
+scratch
+node_modules
+dist
+dev-dist
+scripts/.venv
+__pycache__
+public/engine.wasm
+public/wasm_exec.js
+.DS_Store
