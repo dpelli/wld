@@ -19,7 +19,9 @@ func (e *Engine) buildPlantIndex() {
 	}
 }
 
-func isWordSep(r rune) bool { return r == ' ' || r == '-' || r == '.' || r == ',' || r == '(' || r == ')' }
+func isWordSep(r rune) bool {
+	return r == ' ' || r == '-' || r == '.' || r == ',' || r == '(' || r == ')'
+}
 
 // PlantHit is one search result.
 type PlantHit struct {

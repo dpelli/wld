@@ -120,8 +120,8 @@ type Hydrology struct {
 
 // HydrologyObservation is one Field Observations row (Page 1 rows 38-40).
 type HydrologyObservation struct {
-	Present bool
-	Depth   float64
+	Present  bool
+	Depth    float64
 	HasDepth bool
 }
 

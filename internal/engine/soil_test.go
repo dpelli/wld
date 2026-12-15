@@ -41,12 +41,12 @@ func TestParseDepthRange(t *testing.T) {
 func TestContrast(t *testing.T) {
 	e := loadEngine(t)
 	cases := []struct{ m, r, want string }{
-		{"10YR 3/1", "10YR 2/2", Faint},           // both value ≤ 3, chroma ≤ 2
-		{"10YR 5/1", "10YR 5/2", Faint},           // 0-0.0-1
-		{"10YR 5/2", "10YR 5/4", Distinct},        // 0-0.0-2
-		{"10YR 5/2", "10YR 5/6", Prominent},       // 0-0.0-4
-		{"10YR 4/1", "7.5YR 4/6", Prominent},      // 1-0.0-5
-		{"10YR 5/2", "2.5YR 4/6", Prominent},      // hue difference ≥ 3
+		{"10YR 3/1", "10YR 2/2", Faint},             // both value ≤ 3, chroma ≤ 2
+		{"10YR 5/1", "10YR 5/2", Faint},             // 0-0.0-1
+		{"10YR 5/2", "10YR 5/4", Distinct},          // 0-0.0-2
+		{"10YR 5/2", "10YR 5/6", Prominent},         // 0-0.0-4
+		{"10YR 4/1", "7.5YR 4/6", Prominent},        // 1-0.0-5
+		{"10YR 5/2", "2.5YR 4/6", Prominent},        // hue difference ≥ 3
 		{"N 5/", "10YR 5/6", e.contrast["1-0.0-6"]}, // neutral: hue difference read as 1
 		{"10YR 5/2", "", ""},
 	}
@@ -131,6 +131,44 @@ func TestCombinationIndicator(t *testing.T) {
 	r := e.Evaluate(s)
 	if r.Soil.ComputedIndicators["S5"] != "?" || !strings.Contains(r.Soil.Reasons["S5"], "S5 + S7") {
 		t.Errorf("form S5 = %q (%s); want ? by combination", r.Soil.ComputedIndicators["S5"], r.Soil.Reasons["S5"])
+	}
+}
+
+// Profiles found by the workbook cross-check (random profiles run through
+// ADS workbook 3031 and the engine, compared cell by cell).
+func TestCombinationRespectsEachIndicatorsDepthRules(t *testing.T) {
+	// The dark sand starts at 9.5 in., too deep for S7 (6 in.), and the depleted
+	// layer at 12.5 in., too deep for F3(b) (10 in.). The workbook combines the
+	// indicators' running totals, so neither counts and S7 + F3 (ED53) is not met.
+	s := withSoil(blankSheet(),
+		L{from: "0", to: "0.5", color: "10YR 3/1", pct: "91", texture: TexMuck, redox: []model.RedoxFeature{rf("10Y 5/1", "1", "RM")}},
+		L{from: "0.5", to: "2.5", color: "7.5YR 8/3", pct: "90", texture: TexMuckySand, redox: []model.RedoxFeature{rf("5YR 4/6", "10", "C")}},
+		L{from: "2.5", to: "5.5", color: "10YR 4/3", texture: TexSandy},
+		L{from: "5.5", to: "9.5", color: "2.5Y 6/2", pct: "65", texture: TexSandy, redox: []model.RedoxFeature{rf("10YR 2/2", "20", "MS")}},
+		L{from: "9.5", to: "12.5", color: "10B 2.5/1", texture: TexSandy},
+		L{from: "12.5", to: "22.5", color: "10YR 6/2", texture: TexLoamyClayey},
+	)
+	s.Site.Subregion = "LRR R, MLRA 145"
+	b := blocks(t, s)
+	for _, cell := range []string{"DW53", "ED53", "GW18", "FR18"} {
+		if b[cell] != "" {
+			t.Errorf("%s = %q, want blank (workbook)", cell, b[cell])
+		}
+	}
+}
+
+func TestCombinationCountsEachLayerOnce(t *testing.T) {
+	// S5 qualifies 1-4 in. (3 in.), S7 3-4 in. (1 in.): together 3 in., short
+	// of 4. The workbook adds running totals row by row (2 + 3 = 5) and reports
+	// S5 + S7; the engine does not count the 1-3 in. layer twice.
+	s := withSoil(blankSheet(),
+		L{from: "0", to: "1", color: "2.5YR 3/4", pct: "92", texture: TexLoamyClayey, redox: []model.RedoxFeature{rf("10YR 6/1", "8", "C")}},
+		L{from: "1", to: "3", color: "10YR 4/1", pct: "98", texture: TexSandy, redox: []model.RedoxFeature{rf("10YR 4/3", "2", "C")}},
+		L{from: "3", to: "4", color: "N 2.5/", pct: "98", texture: TexMuckySand, redox: []model.RedoxFeature{rf("10YR 6/2", "2", "C")}},
+	)
+	b := blocks(t, s)
+	if b["BZ53"] != "" || b["FK18"] != "" {
+		t.Errorf("BZ53=%q FK18=%q, want blank: 3 in. combined is under 4 in.", b["BZ53"], b["FK18"])
 	}
 }
 
