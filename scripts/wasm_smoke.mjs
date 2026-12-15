@@ -75,5 +75,17 @@ assert.equal(res.soil.resolvedIndicators.F3, 'X', 'F3 depleted matrix');
 assert.equal(res.hydro.resolved.A2, 'X', 'A2 high water table');
 assert.equal(res.veg.dominanceTestPassed, true, 'dominance test');
 assert.equal(res.determination.wetlandStatus, 'Yes');
+
+for (const [name, resource, magic] of [
+  ['exportXlsm', new Uint8Array(await readFile(pub('form-template.xlsm'))), 'PK'],
+  ['exportPdf', await readFile(pub('data/form_layout.json'), 'utf8'), '%PDF-'],
+]) {
+  const t0 = performance.now();
+  const out = globalThis[name](JSON.stringify(sheet), resource);
+  assert.equal(out.error, undefined, `${name}: ${out.error}`);
+  assert.deepEqual(out.warnings, []);
+  assert.equal(Buffer.from(out.bytes.slice(0, magic.length)).toString('latin1'), magic);
+  console.log(`${name} ok: ${out.bytes.length} bytes in ${Math.round(performance.now() - t0)} ms`);
+}
 console.log('wasm smoke test passed');
 process.exit(0);

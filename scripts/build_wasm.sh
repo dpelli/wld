@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the Go engine to public/engine.wasm and copies the matching wasm_exec.js.
+# Builds the Go engine to public/engine.wasm and copies the matching wasm_exec.js
+# and the blank USACE workbook that the Excel export fills in.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,6 +23,8 @@ if [ ! -f public/wasm_exec.js ]; then
   echo "error: wasm_exec.js not found under $GOROOT/lib/wasm or $GOROOT/misc/wasm" >&2
   exit 1
 fi
+
+cp reference/3031.xlsm public/form-template.xlsm
 
 size=$(wc -c < public/engine.wasm | tr -d ' ')
 echo "built public/engine.wasm ($((size / 1024)) KiB) and public/wasm_exec.js"

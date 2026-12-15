@@ -6,5 +6,6 @@ scripts/.venv
 __pycache__
 public/engine.wasm
 public/wasm_exec.js
+public/form-template.xlsm
 .DS_Store
 scripts/workbook_xcheck/.venv
