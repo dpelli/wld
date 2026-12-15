@@ -12,6 +12,8 @@ import {
   Plus,
   Trash2,
   Download,
+  FileSpreadsheet,
+  FileText,
   RotateCcw,
   Sparkles,
   Search,
@@ -21,7 +23,7 @@ import {
   Save,
   MapPin
 } from 'lucide-react';
-import { useEngine, evaluate, searchPlants, applyToggle } from './engine.js';
+import { useEngine, evaluate, searchPlants, applyToggle, exportXlsm, exportPdf } from './engine.js';
 
 // ============================================================================
 // 1. REFERENCE DATA (NCNE/NCGL Plants, Munsell Soil Colors, Subregions)
@@ -115,6 +117,39 @@ const STRATA_CONFIG = [
 // S8, S9 and F21 appear in both the standard and the problematic lists.
 const SCHEMA_VERSION = 2;
 const OLD_PROBLEMATIC_KEYS = ['A10', 'S3', 'S8', 'S9', 'F12', 'F19', 'F21', 'F22', 'Other'];
+
+const EXPORT_FORMATS = {
+  xlsm: { label: 'Excel workbook', type: 'application/vnd.ms-excel.sheet.macroEnabled.12', run: exportXlsm },
+  pdf: { label: 'PDF', type: 'application/pdf', run: exportPdf }
+};
+
+const isAppleMobile = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/**
+ * Hands a file to the user. iPhones and iPads get the share sheet (Save to
+ * Files, Mail, ...); elsewhere it is a download. Resolves to false if cancelled.
+ */
+async function saveFile(content, name, type) {
+  const file = new File([content], name, { type });
+  if (isAppleMobile() && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return true;
+    } catch (e) {
+      if (e.name === 'AbortError') return false;
+      console.warn('Share sheet unavailable, downloading instead:', e);
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return true;
+}
 
 function migrateState(saved) {
   if (!saved || saved.schema >= SCHEMA_VERSION) return saved;
@@ -531,6 +566,7 @@ function WetlandApp({ catalog }) {
   const [activeSection, setActiveSection] = useState('summary'); // 'summary' | 'hydrology' | 'vegetation' | 'soil'
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
+  const [exporting, setExporting] = useState(null); // null | 'xlsm' | 'pdf'
 
   // Species search modal/drawer state for Vegetation tab
   const [activeSearchStratum, setActiveSearchStratum] = useState(null);
@@ -545,11 +581,11 @@ function WetlandApp({ catalog }) {
     }
   }, [data]);
 
-  const showToast = (msg) => {
+  const showToast = (msg, ms = 3000) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 3000);
+    }, ms);
   };
 
   // ==========================================================================
@@ -789,7 +825,32 @@ function WetlandApp({ catalog }) {
   };
 
   // Export & Reset actions
-  const handleExportJSON = () => {
+  const exportFileName = (ext) => {
+    const safePoint = (data.site.samplingPoint || 'sample').replace(/[^a-z0-9_-]/gi, '_');
+    return `USACE_6116-8_${safePoint}_${data.site.samplingDate || 'export'}.${ext}`;
+  };
+
+  const handleExportForm = async (ext) => {
+    const { label, type, run } = EXPORT_FORMATS[ext];
+    setExporting(ext);
+    // Let the busy state paint first: filling in the form blocks the page briefly.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    try {
+      const { bytes, warnings } = await run(data);
+      const saved = await saveFile(bytes, exportFileName(ext), type);
+      if (saved) {
+        if (warnings.length) showToast(`Exported ${label}. Note: ${warnings.join(' ')}`, 12000);
+        else showToast(`Exported ${label}.`);
+      }
+    } catch (e) {
+      console.error(`${label} export failed:`, e);
+      showToast(`Could not export the ${label}: ${e.message}`, 8000);
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleExportJSON = async () => {
     const exportPayload = {
       form: 'ENG FORM 6116-8 (SEP 2024) - NCNE Wetland Determination Data Sheet',
       exportedAt: new Date().toISOString(),
@@ -808,15 +869,8 @@ function WetlandApp({ catalog }) {
       },
       data
     };
-    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const safePoint = (data.site.samplingPoint || 'sample').replace(/[^a-z0-9_-]/gi, '_');
-    a.href = url;
-    a.download = `USACE_6116-8_${safePoint}_${data.site.samplingDate || 'export'}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Exported JSON field record.');
+    const saved = await saveFile(JSON.stringify(exportPayload, null, 2), exportFileName('json'), 'application/json');
+    if (saved) showToast('Exported JSON field record.');
   };
 
   const handleLoadSample = () => {
@@ -1055,6 +1109,21 @@ function WetlandApp({ catalog }) {
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
                 Field Tools & Export
               </div>
+              {[
+                { ext: 'xlsm', text: 'Export Excel (USACE form)', Icon: FileSpreadsheet },
+                { ext: 'pdf', text: 'Export PDF (USACE form)', Icon: FileText }
+              ].map(({ ext, text, Icon }) => (
+                <button
+                  key={ext}
+                  type="button"
+                  disabled={exporting !== null}
+                  onClick={() => handleExportForm(ext)}
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-xs"
+                >
+                  <Icon className="w-4 h-4" />
+                  {exporting === ext ? 'Preparing file…' : text}
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={handleExportJSON}

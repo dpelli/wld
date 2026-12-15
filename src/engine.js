@@ -7,6 +7,8 @@
 //   applyToggle(stateJson, actionJson)
 //   getCatalog()
 // Every function returns JSON; a failure comes back as {"error": "..."}.
+//   exportXlsm(stateJson, templateBytes), exportPdf(stateJson, layoutJson)
+// return { bytes: Uint8Array, warnings } or { error }.
 
 import { useEffect, useState } from 'react';
 
@@ -95,6 +97,24 @@ export function searchPlants(query, region, limit = 30) {
  */
 export function applyToggle(state, action) {
   return call('applyToggle', JSON.stringify(state), JSON.stringify(action));
+}
+
+async function exportFile(name, state, resource) {
+  const out = globalThis[name](JSON.stringify(state), resource);
+  if (out.error) throw new Error(out.error);
+  return out;
+}
+
+/** The official USACE workbook, filled in: { bytes, warnings }. */
+export async function exportXlsm(state) {
+  const res = await fetch(url('form-template.xlsm'));
+  if (!res.ok) throw new Error(`form-template.xlsm: HTTP ${res.status}`);
+  return exportFile('exportXlsm', state, new Uint8Array(await res.arrayBuffer()));
+}
+
+/** The printed form as a PDF: { bytes, warnings }. */
+export async function exportPdf(state) {
+  return exportFile('exportPdf', state, await fetchText('data/form_layout.json'));
 }
 
 /** React hook: { status: 'loading' | 'ready' | 'error', error, catalog, retry }. */

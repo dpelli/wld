@@ -25,7 +25,7 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icon.svg', 'CNAME'],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,wasm}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,wasm,xlsm}'],
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,

@@ -10,6 +10,11 @@
 //	evaluateWetlandSheet(stateJson)                            -> Result
 //	applyToggle(stateJson, actionJson)                         -> {hydrologyOverrides, soilOverrides, vegetation, warnings}
 //	getCatalog()                                               -> colors (with approxHex), lists, indicator catalogs
+//
+// The two exports return an object, because their result is a file:
+//
+//	exportXlsm(stateJson, templateBytes) -> {bytes: Uint8Array, warnings: [...]} or {error}
+//	exportPdf(stateJson, layoutJson)     -> {bytes: Uint8Array, warnings: [...]} or {error}
 package main
 
 import (
@@ -18,6 +23,7 @@ import (
 	"syscall/js"
 
 	"wetland/internal/engine"
+	"wetland/internal/export"
 	"wetland/internal/model"
 )
 
@@ -61,6 +67,40 @@ func decodeSheet(s string) (*model.Sheet, error) {
 		return nil, fmt.Errorf("invalid sheet JSON: %w", err)
 	}
 	return &sheet, nil
+}
+
+// exporter wraps a file export: state JSON plus one more argument in, file out.
+func exporter(name string, fn func(f *export.Form, arg js.Value) ([]byte, error)) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) (out any) {
+		fail := func(err error) any { return map[string]any{"error": err.Error()} }
+		defer func() {
+			if r := recover(); r != nil {
+				out = fail(fmt.Errorf("%s: %v", name, r))
+			}
+		}()
+		if err := needEngine(); err != nil {
+			return fail(err)
+		}
+		if len(args) < 2 {
+			return fail(fmt.Errorf("%s needs two arguments", name))
+		}
+		s, err := decodeSheet(args[0].String())
+		if err != nil {
+			return fail(err)
+		}
+		form := export.Build(s, eng.Evaluate(s))
+		file, err := fn(form, args[1])
+		if err != nil {
+			return fail(err)
+		}
+		arr := js.Global().Get("Uint8Array").New(len(file))
+		js.CopyBytesToJS(arr, file)
+		warnings := make([]any, len(form.Warnings))
+		for i, w := range form.Warnings {
+			warnings[i] = w
+		}
+		return map[string]any{"bytes": arr, "warnings": warnings}
+	})
 }
 
 func main() {
@@ -132,6 +172,20 @@ func main() {
 			return errorJSON(err)
 		}
 		return reply(eng.Catalog())
+	}))
+
+	g.Set("exportXlsm", exporter("exportXlsm", func(f *export.Form, arg js.Value) ([]byte, error) {
+		template := make([]byte, arg.Get("length").Int())
+		js.CopyBytesToGo(template, arg)
+		return export.Xlsm(f, template)
+	}))
+
+	g.Set("exportPdf", exporter("exportPdf", func(f *export.Form, arg js.Value) ([]byte, error) {
+		layout, err := export.ParseLayout([]byte(arg.String()))
+		if err != nil {
+			return nil, err
+		}
+		return export.PDF(f, layout)
 	}))
 
 	g.Set("wasmEngineReady", true)

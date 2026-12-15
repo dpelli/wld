@@ -97,6 +97,18 @@ Open the app once while online. The service worker then precaches the app shell,
 - Form data is saved automatically to `localStorage` on the device. Use **Export JSON** in the menu to keep a copy.
 - The service worker uses `registerType: 'autoUpdate'`. A new deploy is downloaded in the background and takes effect on the next launch.
 
+## Exporting a data sheet
+
+The menu exports the current sampling point in three formats. All of them are made on the device and work offline.
+
+- **Excel (USACE form):** the official ADS workbook (`.xlsm`), filled in. Its formulas stay live; a formula is replaced by a typed value only where you overrode the result in the app. Excel recalculates when the file opens, so a result covered by [Known workbook quirks](#known-workbook-quirks) can differ from the app. Excel may ask to enable macros. They are the workbook's own, and are needed only for its double-click checkboxes and pop-up help.
+- **PDF (USACE form):** the printed form: Hydrology, Vegetation, Soil and the Privacy Act page. Vegetation Continued and a remarks page are added when needed. It shows the app's results, including `?` (possible; confirm).
+- **Field record (JSON):** all data and results, for other software.
+
+The form holds 14 tree, 14 sapling, 24 herb and 8 vine species, and 12 soil profile rows. Anything beyond that is listed in the page's Remarks, with a warning. Excel leaves those rows out of its calculations.
+
+How it works (`internal/export`): `cells.go` maps the sheet to form cells, `xlsm.go` edits those cells inside `reference/3031.xlsm` (copied to `public/form-template.xlsm` by `scripts/build_wasm.sh`), and `pdf.go` draws the form from `public/data/form_layout.json`. After updating the workbook, regenerate the layout with `scripts/.venv/bin/python scripts/extract_form_layout.py` and check the cell map in `cells.go`.
+
 ## Known workbook quirks
 
 The engine follows the workbook (ADS v1.35) except where noted:
