@@ -102,7 +102,28 @@ Open the app once while online. The service worker then precaches the app shell,
 The engine follows the workbook (ADS v1.35) except where noted:
 
 - Redox contrast follows the Regional Supplement. If both colors have value ≤ 3 and chroma ≤ 2, the contrast is **Faint**. The workbook's formula tests the redox chroma twice and never the matrix chroma.
-- Combination blocks (e.g. "S5 & S7") count each layer once. The workbook sums running totals, so it can count the same layer twice.
+- Combination blocks (e.g. "S5 & S7") use each indicator's running total, as the workbook does, so each indicator's own start-depth limit still applies. The engine counts each layer once, though. The workbook adds the running totals row by row, so it can count the same layer twice and report a combination that is too thin.
+- When a layer has several redox features, the workbook gives it one row per feature. Some of its checks then go wrong:
+  - Interruption checks ("mineral layer with chroma > 2 above the indicator") add the layer's thickness once per row.
+  - A3, A11, F2 and S4 look only at the row directly above. That row can be a continuation row with no texture.
+  - S8 (Polyvalue Below Surface) accepts any continuation row as the underlying layer, even with no dark sandy layer above it.
+
+  The engine treats each layer as one unit, so a layer with three redox features gives the same result as one with a single feature.
 - Some eligibility lists name "MLRA 91A/91B" and "MLRA 95A/95B", which are not in the subregion dropdown. These entries never match, so the result is the same as in the workbook.
 - A1 (Histosol) is only ever suggested as "?" ("confirm"), and A2 (Histic Epipedon) is gated by BS24, as in the workbook.
 - Problematic soil overrides are stored as `P-<code>`, because S8, S9 and F21 appear on both lists. Data saved by earlier versions is migrated when it loads.
+
+## Checking the soil engine against the workbook
+
+`scripts/workbook_xcheck/run.sh` generates random but realistic soil profiles. It runs each one through the workbook's own formulas, using [pycel](https://github.com/dgorissen/pycel) on `reference/3031.xlsm`, and through the Go engine. It then compares the 37 indicator result cells (Page 3 row 18). Run it after updating the workbook:
+
+```sh
+scripts/workbook_xcheck/run.sh 2000 7                                     # as the workbook is
+scripts/workbook_xcheck/run.sh 2000 7 --fix-faint --fix-continuation      # with the quirks above corrected
+```
+
+It needs Python ≥ 3.10; set `PYTHON=/path/to/python3` if `python3` is older. The first run creates `scripts/workbook_xcheck/.venv`.
+
+On ADS v1.35 with 2,000 profiles:
+- With both corrections, everything matches except the S8 continuation-row quirk and the combination double counting.
+- With at most one redox feature per layer (no continuation rows), only the combination double counting remains: 3 of 74,000 cells.

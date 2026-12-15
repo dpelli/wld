@@ -70,7 +70,9 @@ type redoxRow struct {
 }
 
 // isConc reports a redox concentration (helper column CA only rates rows whose type contains "C").
-func (r redoxRow) isConc() bool { return strings.Contains(strings.ToUpper(r.Type), "C") && !strings.EqualFold(r.Type, "CS") }
+func (r redoxRow) isConc() bool {
+	return strings.Contains(strings.ToUpper(r.Type), "C") && !strings.EqualFold(r.Type, "CS")
+}
 
 // isDepletion reports a depletion (SEARCH("D", AI)).
 func (r redoxRow) isDepletion() bool { return strings.Contains(strings.ToUpper(r.Type), "D") }

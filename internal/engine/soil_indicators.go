@@ -647,7 +647,9 @@ func (p *profile) runSoilBlocks(subregion string, c1Checked, marlHydro bool) *so
 			}
 			return total >= f12RedoxPct
 		}
-		id := q(func(l layer) bool { return isLoamy(l.Tex) && l.Matrix.ChromaAtMost(2) && l.MatrixPct >= 40 && masses(l) })
+		id := q(func(l layer) bool {
+			return isLoamy(l.Tex) && l.Matrix.ChromaAtMost(2) && l.MatrixPct >= 40 && masses(l)
+		})
 		ie := p.runCapped(id, f12MinThick, f12MaxDepth, true)
 		set("HY18", (n > 0 && id[0] > 0) || last(ie) >= f12MinThick, "?")
 	}

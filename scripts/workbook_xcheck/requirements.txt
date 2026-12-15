@@ -1,0 +1,2 @@
+pycel==1.0b30
+openpyxl>=3.1,<4

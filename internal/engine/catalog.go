@@ -10,15 +10,15 @@ type CatalogColor struct {
 
 // Catalog is everything the UI needs to build its pick lists.
 type Catalog struct {
-	States         []string                `json:"states"`
-	Subregions     []string                `json:"subregions"`
-	Colors         []CatalogColor          `json:"colors"`
-	Textures       []string                `json:"textures"`
-	RedoxTypes     []string                `json:"redoxTypes"`
-	RedoxLocations []string                `json:"redoxLocations"`
-	SoilIndicators []SoilIndicatorDef      `json:"soilIndicators"`
+	States          []string                `json:"states"`
+	Subregions      []string                `json:"subregions"`
+	Colors          []CatalogColor          `json:"colors"`
+	Textures        []string                `json:"textures"`
+	RedoxTypes      []string                `json:"redoxTypes"`
+	RedoxLocations  []string                `json:"redoxLocations"`
+	SoilIndicators  []SoilIndicatorDef      `json:"soilIndicators"`
 	HydroIndicators []HydrologyIndicatorDef `json:"hydroIndicators"`
-	Counts         map[string]int          `json:"counts"`
+	Counts          map[string]int          `json:"counts"`
 }
 
 // Catalog returns the reference lists for the UI.

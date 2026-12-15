@@ -12,14 +12,13 @@ import (
 // thickness requirement. Each layer counts once, toward whichever indicator it
 // qualifies for.
 type combo struct {
-	cell      string // result cell (row 53)
-	a, b      string // calc keys in soilBlocks.calc
-	aRT, bRT  string // running-total keys (for the "both started" test)
-	minThick  float64
-	maxStart  float64 // Max Start Depth (runMaxStart) ...
-	capDepth  float64 // ... or Max Comp. Depth (runCapped) when > 0
-	s7        bool    // Dark Surface combination: needs a chroma ≤ 2 layer below, else > min
-	f1List    bool    // restricted to LRR K, L, R subregions in CO58:CO80
+	cell     string // result cell (row 53)
+	a, b     string // calc keys in soilBlocks.calc
+	minThick float64
+	maxStart float64 // Max Start Depth (runMaxStart) ...
+	capDepth float64 // ... or Max Comp. Depth (runCapped) when > 0
+	s7       bool    // Dark Surface combination: needs a chroma ≤ 2 layer below, else > min
+	f1List   bool    // restricted to LRR K, L, R subregions in CO58:CO80
 }
 
 var combos = []combo{
@@ -45,6 +44,24 @@ var combos = []combo{
 	{cell: "HC53", a: "F6", b: "F7", minThick: 4, capDepth: 12},
 }
 
+// comboRT is the running total each combination block reads for an indicator
+// (row 41 references). F3 always uses the F3(b) total GZ, also in the "(a)" blocks.
+var comboRT = map[string]string{"S5": "S5", "S7": "S7", "F1": "F1", "F3": "F3b", "F6": "F6", "F7": "F7"}
+
+// increments returns how much each layer added to a running total (0 where the
+// total stayed the same or was reset).
+func increments(rt []float64) []float64 {
+	out := make([]float64, len(rt))
+	prev := 0.0
+	for i, v := range rt {
+		if v > prev {
+			out[i] = v - prev
+		}
+		prev = v
+	}
+	return out
+}
+
 // comboLabels names the indicators of each combination for UI reasons.
 var comboLabels = map[string]string{
 	"BZ53": "S5 + S7", "CG53": "S5 + F1", "CN53": "S5 + F3", "CU53": "S5 + F3",
@@ -60,11 +77,16 @@ func (p *profile) combine(b *soilBlocks, subregion string, interrupted map[strin
 	f1Allowed := p.e.inList("CO58:CO80", subregion)
 	for _, c := range combos {
 		qa, qb := b.calc[c.a], b.calc[c.b]
+		// A layer contributes what it added to each indicator's own running total
+		// (so each indicator's start-depth rule still applies), and only once:
+		// the larger of the two. The workbook (columns like EI/EJ) instead sums the
+		// running totals row by row, which counts layers more than once.
+		da, db := increments(b.rt[comboRT[c.a]]), increments(b.rt[comboRT[c.b]])
 		q := make([]float64, len(p.L))
 		for i := range q {
-			q[i] = qa[i]
-			if qb[i] > q[i] {
-				q[i] = qb[i]
+			q[i] = da[i]
+			if db[i] > q[i] {
+				q[i] = db[i]
 			}
 		}
 		var rt []float64
@@ -150,7 +172,7 @@ func (p *profile) combine(b *soilBlocks, subregion string, interrupted map[strin
 
 // SoilIndicatorDef describes one checkbox on Page 3.
 type SoilIndicatorDef struct {
-	Key   string `json:"key"`   // override key: the code, or "P-<code>" for problematic indicators
+	Key   string `json:"key"` // override key: the code, or "P-<code>" for problematic indicators
 	Code  string `json:"code"`
 	Group string `json:"group"` // standard | problematic | informational
 	Label string `json:"label"`
