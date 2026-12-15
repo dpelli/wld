@@ -83,7 +83,7 @@ One-time setup:
 2. Set the custom domain to `wetland.anonie.us` (`public/CNAME` is shipped in every build). Then enable **Enforce HTTPS** once the certificate is issued.
 3. In DNS for `anonie.us`, add `CNAME wetland → <github-user>.github.io`.
 
-Commit `package-lock.json` after the first `npm install`, so CI uses `npm ci`.
+CI installs with `npm ci`, so commit `package-lock.json` whenever dependencies change.
 
 ## Installing on a phone
 
